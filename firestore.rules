@@ -1,0 +1,37 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == "shafinshadman2@gmail.com";
+    }
+
+    // Menu items: public read; admin can manage (initial seed allowed if empty)
+    match /menu/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Restaurant settings (bKash number, WhatsApp, blocked table slots): public read; admin write
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Customer orders: anyone can place & track; only admin verifies bKash & updates status
+    match /orders/{docId} {
+      allow create, read: if true;
+      allow update, delete: if isAdmin();
+    }
+
+    // Table reservations: anyone can book & check live seat counts; guest/admin can cancel/update
+    match /reservations/{docId} {
+      allow create, read: if true;
+      allow update: if isAdmin() || (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+        request.resource.data.status == 'Cancelled'
+      );
+      allow delete: if isAdmin();
+    }
+  }
+}

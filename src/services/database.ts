@@ -72,11 +72,15 @@ export function subscribeMenu(callback: (items: MenuItem[]) => void): () => void
       ref,
       async (snap) => {
         if (snap.empty) {
-          // Seed initial menu into Firestore automatically on first run
-          await Promise.all(
-            INITIAL_MENU_ITEMS.map((item) => setDoc(doc(db!, 'menu', item.id), item))
-          );
           callback(INITIAL_MENU_ITEMS);
+          // Auto-seed initial menu into Firestore when Admin is authenticated
+          try {
+            await Promise.all(
+              INITIAL_MENU_ITEMS.map((item) => setDoc(doc(db!, 'menu', item.id), item))
+            );
+          } catch {
+            // Public visitor cannot write /menu (protected by firestore.rules); seeds automatically on first Admin login
+          }
         } else {
           const items = snap.docs.map((d) => ({ ...d.data(), id: d.id } as MenuItem));
           callback(items);
@@ -261,8 +265,12 @@ export function subscribeSettings(callback: (settings: SiteSettings) => void): (
       ref,
       async (snap) => {
         if (!snap.exists()) {
-          await setDoc(ref, DEFAULT_SITE_SETTINGS);
           callback(DEFAULT_SITE_SETTINGS);
+          try {
+            await setDoc(ref, DEFAULT_SITE_SETTINGS);
+          } catch {
+            // Protected by firestore.rules; seeds automatically on first Admin login
+          }
         } else {
           callback({ ...DEFAULT_SITE_SETTINGS, ...(snap.data() as Partial<SiteSettings>) });
         }
