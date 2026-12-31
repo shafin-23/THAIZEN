@@ -17,6 +17,7 @@ import {
   QrCode,
   Download,
   ZoomIn,
+  Banknote,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { createOrder } from '../services/database';
@@ -54,6 +55,7 @@ export const CheckoutModal: React.FC = () => {
   } = useApp();
 
   const [orderType, setOrderType] = useState<'Delivery' | 'Pickup' | 'Dine-In Preorder'>('Delivery');
+  const [paymentChoice, setPaymentChoice] = useState<'bKash' | 'Cash (Dine-In)'>('bKash');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
@@ -77,6 +79,15 @@ export const CheckoutModal: React.FC = () => {
     if (!bkashSenderNumber && customer.phone) setBkashSenderNumber(customer.phone);
   }, [customer, isCheckoutOpen]);
 
+  // Switch back to bKash automatically if customer leaves Dine-In Preorder
+  useEffect(() => {
+    if (orderType !== 'Dine-In Preorder' && paymentChoice === 'Cash (Dine-In)') {
+      setPaymentChoice('bKash');
+    }
+  }, [orderType, paymentChoice]);
+
+  const isCashDineIn = orderType === 'Dine-In Preorder' && paymentChoice === 'Cash (Dine-In)';
+
   const handleCopyBkash = () => {
     navigator.clipboard.writeText(settings.bkashNumber.replace(/[^0-9]/g, ''));
     setCopied(true);
@@ -88,15 +99,21 @@ export const CheckoutModal: React.FC = () => {
     e.preventDefault();
     if (cart.length === 0) return;
 
-    const cleanDigits = bkashSenderNumber.replace(/[^\d]/g, '');
-    if (cleanDigits.length < 11) {
-      showToast('Please enter a valid 11-digit sender bKash number');
-      return;
-    }
-    const cleanSender = cleanDigits;
-    if (bkashTrxId.trim().length < 6) {
-      showToast('Please enter your valid bKash Transaction ID (TrxID)');
-      return;
+    let cleanSender = 'CASH-DINE-IN';
+    let cleanTrxId = 'PAY-AT-TABLE';
+
+    if (!isCashDineIn) {
+      const cleanDigits = bkashSenderNumber.replace(/[^\d]/g, '');
+      if (cleanDigits.length < 11) {
+        showToast('Please enter a valid 11-digit sender bKash number');
+        return;
+      }
+      if (bkashTrxId.trim().length < 6) {
+        showToast('Please enter your valid bKash Transaction ID (TrxID)');
+        return;
+      }
+      cleanSender = cleanDigits;
+      cleanTrxId = bkashTrxId.trim().toUpperCase();
     }
 
     setSubmitting(true);
@@ -118,11 +135,11 @@ export const CheckoutModal: React.FC = () => {
       vatBDT,
       totalBDT,
       displayCurrency: currency.code,
-      paymentMethod: 'bKash',
+      paymentMethod: isCashDineIn ? 'Cash (Dine-In)' : 'bKash',
       bkashSenderNumber: cleanSender,
-      bkashTrxId: bkashTrxId.trim().toUpperCase(),
+      bkashTrxId: cleanTrxId,
       paymentVerified: false,
-      status: 'Pending Verification',
+      status: isCashDineIn ? 'Confirmed' : 'Pending Verification',
       createdAt: new Date().toISOString(),
     };
 
@@ -198,16 +215,34 @@ export const CheckoutModal: React.FC = () => {
                 <div className="w-20 h-20 rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center mx-auto mb-5">
                   <CheckCircle2 className="w-10 h-10 text-emerald-400" />
                 </div>
-                <span className="px-3 py-1 rounded-full bg-[#E2136E]/20 text-[#ff6ea8] text-xs font-extrabold uppercase tracking-wider">
-                  bKash TrxID: {placedOrder.bkashTrxId}
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${
+                    placedOrder.paymentMethod === 'Cash (Dine-In)'
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-[#E2136E]/20 text-[#ff6ea8]'
+                  }`}
+                >
+                  {placedOrder.paymentMethod === 'Cash (Dine-In)'
+                    ? 'Dine-In · Pay Cash at Restaurant'
+                    : `bKash TrxID: ${placedOrder.bkashTrxId}`}
                 </span>
                 <h4 className="mt-3 font-display text-4xl uppercase">
                   ORDER #{placedOrder.orderNumber} RECEIVED!
                 </h4>
                 <p className="mt-2 text-sm text-white/75 leading-relaxed">
-                  Your order has been logged in our live Firebase kitchen dashboard. Our team is
-                  verifying your bKash Send Money transaction ({formatBDT(placedOrder.totalBDT)})
-                  from <strong>{placedOrder.bkashSenderNumber}</strong>.
+                  {placedOrder.paymentMethod === 'Cash (Dine-In)' ? (
+                    <>
+                      Your Dine-In preorder has been confirmed in our live kitchen dashboard! Please
+                      pay <strong>{formatBDT(placedOrder.totalBDT)}</strong> in cash at the counter
+                      or table when you dine at THAIZEN.
+                    </>
+                  ) : (
+                    <>
+                      Your order has been logged in our live Firebase kitchen dashboard. Our team is
+                      verifying your bKash Send Money transaction ({formatBDT(placedOrder.totalBDT)})
+                      from <strong>{placedOrder.bkashSenderNumber}</strong>.
+                    </>
+                  )}
                 </p>
 
                 {emailStatus && (
@@ -271,7 +306,14 @@ export const CheckoutModal: React.FC = () => {
                       <button
                         key={type}
                         type="button"
-                        onClick={() => setOrderType(type)}
+                        onClick={() => {
+                          setOrderType(type);
+                          if (type === 'Dine-In Preorder') {
+                            setPaymentChoice('Cash (Dine-In)');
+                          } else {
+                            setPaymentChoice('bKash');
+                          }
+                        }}
                         className={`py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                           orderType === type
                             ? 'bg-[#C8102E] text-white shadow'
@@ -330,10 +372,72 @@ export const CheckoutModal: React.FC = () => {
                   {/* PAYMENT GATEWAY SELECTOR */}
                   <div>
                     <h4 className="text-xs font-extrabold uppercase tracking-[0.2em] text-white/75 mb-3 flex items-center gap-2">
-                      <CreditCard className="w-4 h-4 text-[#FACC15]" /> Select Online Payment Method
+                      <CreditCard className="w-4 h-4 text-[#FACC15]" /> Select Payment Method
                     </h4>
 
-                    {/* ACTIVE WORKABLE GATEWAY: bKash Send Money */}
+                    {/* DINE-IN EXCLUSIVE: CONTINUE WITH CASH OPTION */}
+                    {orderType === 'Dine-In Preorder' && (
+                      <div className="mb-3 grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setPaymentChoice('Cash (Dine-In)')}
+                          className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                            isCashDineIn
+                              ? 'border-emerald-400 bg-emerald-500/15 text-white shadow-lg'
+                              : 'border-white/15 bg-white/5 text-white/70 hover:border-white/30'
+                          }`}
+                        >
+                          <div className="w-9 h-9 rounded-xl bg-emerald-500/25 text-emerald-300 flex items-center justify-center shrink-0">
+                            <Banknote className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <span className="text-xs font-extrabold block">Continue with Cash</span>
+                            <span className="text-[10px] text-white/60">Pay at restaurant table</span>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setPaymentChoice('bKash')}
+                          className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                            !isCashDineIn
+                              ? 'border-[#E2136E] bg-[#E2136E]/20 text-white shadow-lg'
+                              : 'border-white/15 bg-white/5 text-white/70 hover:border-white/30'
+                          }`}
+                        >
+                          <div className="w-9 h-9 rounded-xl bg-[#E2136E] text-white font-extrabold text-xs flex items-center justify-center shrink-0">
+                            bK
+                          </div>
+                          <div>
+                            <span className="text-xs font-extrabold block">Pay with bKash</span>
+                            <span className="text-[10px] text-white/60">Prepay via QR / Send Money</span>
+                          </div>
+                        </button>
+                      </div>
+                    )}
+
+                    {isCashDineIn ? (
+                      <div className="rounded-2xl border-2 border-emerald-400/70 bg-gradient-to-br from-emerald-500/15 via-[#122019] to-[#0E1713] p-5 space-y-2.5 shadow-lg">
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold text-sm text-white flex items-center gap-2">
+                            <Banknote className="w-5 h-5 text-emerald-400" />
+                            Pay Cash at THAIZEN (Dine-In)
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 text-[10px] font-extrabold uppercase">
+                            NO PREPAYMENT NEEDED
+                          </span>
+                        </div>
+                        <p className="text-xs text-white/80 leading-relaxed">
+                          We’ll start preparing your freshly wok-tossed dishes right away. Simply pay{' '}
+                          <strong className="text-[#FACC15]">{formatBDT(totalBDT)}</strong> in cash
+                          at your table or counter when you dine in!
+                        </p>
+                        <p className="text-[11px] text-emerald-300/80">
+                          Tip: Add your table number or arrival time in the notes field above.
+                        </p>
+                      </div>
+                    ) : (
+                    /* ACTIVE WORKABLE GATEWAY: bKash Send Money */
                     <div className="rounded-2xl border-2 border-[#E2136E] bg-gradient-to-br from-[#E2136E]/20 via-[#2A0E1C] to-[#1A0B12] p-4 sm:p-5 shadow-lg">
                       <div className="flex items-center justify-between gap-2 mb-3">
                         <div className="flex items-center gap-2.5">
@@ -457,6 +561,7 @@ export const CheckoutModal: React.FC = () => {
                         </div>
                       </div>
                     </div>
+                    )}
 
                     {/* OTHER ONLINE PAYMENT OPTIONS (Showcase / Coming Soon per user request) */}
                     <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -574,10 +679,22 @@ export const CheckoutModal: React.FC = () => {
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="w-full py-4 rounded-2xl bg-[#E2136E] hover:bg-[#c50e5e] text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-xl flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-50"
+                        className={`w-full py-4 rounded-2xl text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-xl flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-50 ${
+                          isCashDineIn
+                            ? 'bg-emerald-600 hover:bg-emerald-500'
+                            : 'bg-[#E2136E] hover:bg-[#c50e5e]'
+                        }`}
                       >
-                        <ShieldCheck className="w-4 h-4" />
-                        {submitting ? 'Submitting Order...' : `Verify & Place Order (${formatBDT(totalBDT)})`}
+                        {isCashDineIn ? (
+                          <Banknote className="w-4 h-4" />
+                        ) : (
+                          <ShieldCheck className="w-4 h-4" />
+                        )}
+                        {submitting
+                          ? 'Submitting Order...'
+                          : isCashDineIn
+                          ? `Continue with Cash (${formatBDT(totalBDT)})`
+                          : `Verify & Place Order (${formatBDT(totalBDT)})`}
                       </button>
                       <p className="mt-2.5 text-[10px] text-center text-white/50">
                         Saved directly to Firebase · Instant WhatsApp &amp; Email notification

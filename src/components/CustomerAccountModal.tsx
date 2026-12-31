@@ -309,7 +309,10 @@ export const CustomerAccountModal: React.FC = () => {
                                   </span>
                                 ))}
                                 <span className="text-[11px] text-[#FACC15] font-bold block mt-1">
-                                  Total: {formatPrice(ord.totalBDT)} ({formatBDT(ord.totalBDT)}) · TrxID: {ord.bkashTrxId}
+                                  Total: {formatPrice(ord.totalBDT)} ({formatBDT(ord.totalBDT)}) ·{' '}
+                                  {ord.paymentMethod === 'Cash (Dine-In)'
+                                    ? 'Pay Cash at Restaurant'
+                                    : `TrxID: ${ord.bkashTrxId}`}
                                 </span>
                               </div>
                               <button

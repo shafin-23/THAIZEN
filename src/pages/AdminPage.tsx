@@ -635,10 +635,18 @@ export const AdminPage: React.FC = () => {
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
                           ord.paymentVerified
                             ? 'bg-emerald-500/20 text-emerald-300'
+                            : ord.paymentMethod === 'Cash (Dine-In)'
+                            ? 'bg-amber-500/20 text-amber-300'
                             : 'bg-[#E2136E]/25 text-[#ff70ae]'
                         }`}
                       >
-                        {ord.paymentVerified ? 'bKash Verified' : 'Verify bKash TrxID'}
+                        {ord.paymentVerified
+                          ? ord.paymentMethod === 'Cash (Dine-In)'
+                            ? 'Cash Paid'
+                            : 'bKash Verified'
+                          : ord.paymentMethod === 'Cash (Dine-In)'
+                          ? 'Dine-In · Pay Cash'
+                          : 'Verify bKash TrxID'}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-white/80 text-[10px] font-bold">
                         {ord.orderType}
@@ -655,14 +663,30 @@ export const AdminPage: React.FC = () => {
                     </p>
                     <p className="text-xs text-white/60">{ord.deliveryAddress}</p>
 
-                    {/* bKash Transaction Box */}
-                    <div className="mt-2 rounded-xl bg-[#E2136E]/12 border border-[#E2136E]/35 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+                    {/* Payment Transaction Box */}
+                    <div
+                      className={`mt-2 rounded-xl border p-3 text-xs flex flex-wrap items-center justify-between gap-2 ${
+                        ord.paymentMethod === 'Cash (Dine-In)'
+                          ? 'bg-emerald-500/10 border-emerald-500/35'
+                          : 'bg-[#E2136E]/12 border-[#E2136E]/35'
+                      }`}
+                    >
                       <div>
                         <span className="text-white/55 block text-[10px] uppercase">
-                          bKash Sender → TrxID
+                          {ord.paymentMethod === 'Cash (Dine-In)'
+                            ? 'Payment Method'
+                            : 'bKash Sender → TrxID'}
                         </span>
-                        <span className="font-mono font-bold text-[#ff70ae]">
-                          {ord.bkashSenderNumber} · {ord.bkashTrxId}
+                        <span
+                          className={`font-mono font-bold ${
+                            ord.paymentMethod === 'Cash (Dine-In)'
+                              ? 'text-emerald-300'
+                              : 'text-[#ff70ae]'
+                          }`}
+                        >
+                          {ord.paymentMethod === 'Cash (Dine-In)'
+                            ? 'Cash at Restaurant (Dine-In)'
+                            : `${ord.bkashSenderNumber} · ${ord.bkashTrxId}`}
                         </span>
                       </div>
                       <span className="font-display text-xl text-white">
@@ -731,15 +755,26 @@ export const AdminPage: React.FC = () => {
                           type="button"
                           onClick={async () => {
                             try {
-                              await updateOrderStatus(ord.id, 'Confirmed', true);
-                              showToast(`Verified bKash TrxID ${ord.bkashTrxId}`);
+                              await updateOrderStatus(
+                                ord.id,
+                                ord.paymentMethod === 'Cash (Dine-In)' ? 'Completed' : 'Confirmed',
+                                true
+                              );
+                              showToast(
+                                ord.paymentMethod === 'Cash (Dine-In)'
+                                  ? `Marked Cash Paid for ${ord.orderNumber}`
+                                  : `Verified bKash TrxID ${ord.bkashTrxId}`
+                              );
                             } catch {
                               showToast('Permission error verifying order. Sign in as Admin.');
                             }
                           }}
                           className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#071A0E] text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <CheckCircle2 className="w-4 h-4" /> Verify bKash &amp; Confirm
+                          <CheckCircle2 className="w-4 h-4" />{' '}
+                          {ord.paymentMethod === 'Cash (Dine-In)'
+                            ? 'Mark Cash Collected'
+                            : 'Verify bKash & Confirm'}
                         </button>
                       )}
                       <a

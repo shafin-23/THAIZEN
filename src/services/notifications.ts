@@ -19,13 +19,17 @@ export async function sendOrderEmailNotification(
     .map((item) => `• ${item.name} × ${item.quantity} (৳${(item.priceBDT * item.quantity).toLocaleString()})`)
     .join('\n');
 
+  const isCash = order.paymentMethod === 'Cash (Dine-In)';
+
   try {
     const res = await fetch('https://api.web3forms.com/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         access_key: settings.web3FormsKey,
-        subject: `🔥 New Order ${order.orderNumber} — ৳${order.totalBDT.toLocaleString()} (bKash TrxID: ${order.bkashTrxId})`,
+        subject: isCash
+          ? `🍽️ New Dine-In Cash Order ${order.orderNumber} — ৳${order.totalBDT.toLocaleString()}`
+          : `🔥 New Order ${order.orderNumber} — ৳${order.totalBDT.toLocaleString()} (bKash TrxID: ${order.bkashTrxId})`,
         from_name: `${settings.restaurantName} Online Orders`,
         replyto: order.customerEmail,
         message: [
@@ -41,11 +45,11 @@ export async function sendOrderEmailNotification(
           '',
           `Subtotal: ৳${order.subtotalBDT.toLocaleString()}`,
           `VAT: ৳${order.vatBDT.toLocaleString()}`,
-          `TOTAL PAID: ৳${order.totalBDT.toLocaleString()}`,
+          `TOTAL PAYABLE: ৳${order.totalBDT.toLocaleString()}`,
           '',
-          `Payment: bKash Send Money`,
-          `Sender bKash: ${order.bkashSenderNumber}`,
-          `bKash TrxID: ${order.bkashTrxId}`,
+          isCash
+            ? `Payment: Pay Cash at Restaurant (Dine-In)`
+            : `Payment: bKash Send Money\nSender bKash: ${order.bkashSenderNumber}\nbKash TrxID: ${order.bkashTrxId}`,
           order.notes ? `Notes: ${order.notes}` : '',
         ]
           .filter(Boolean)
@@ -118,6 +122,8 @@ export function buildOrderWhatsAppUrl(order: OrderRecord, settings: SiteSettings
     .map((item) => `- ${item.name} x${item.quantity} (৳${(item.priceBDT * item.quantity).toLocaleString()})`)
     .join('\n');
 
+  const isCash = order.paymentMethod === 'Cash (Dine-In)';
+
   const text = [
     `*NEW ORDER — ${settings.restaurantName}* 🔥`,
     `Order ID: *${order.orderNumber}*`,
@@ -130,9 +136,9 @@ export function buildOrderWhatsAppUrl(order: OrderRecord, settings: SiteSettings
     itemsList,
     ``,
     `*Total Payable:* ৳${order.totalBDT.toLocaleString()}`,
-    `*Payment:* bKash Send Money`,
-    `*Sender bKash:* ${order.bkashSenderNumber}`,
-    `*TrxID:* ${order.bkashTrxId}`,
+    isCash
+      ? `*Payment:* Cash at Restaurant (Dine-In)`
+      : `*Payment:* bKash Send Money\n*Sender bKash:* ${order.bkashSenderNumber}\n*TrxID:* ${order.bkashTrxId}`,
     order.notes ? `\nNote: ${order.notes}` : '',
   ]
     .filter(Boolean)

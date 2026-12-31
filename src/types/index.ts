@@ -89,7 +89,7 @@ export type OrderStatus =
   | 'Completed'
   | 'Cancelled';
 
-export type PaymentMethod = 'bKash' | 'Nagad' | 'Rocket' | 'Card' | 'Stripe';
+export type PaymentMethod = 'bKash' | 'Cash (Dine-In)' | 'Nagad' | 'Rocket' | 'Card' | 'Stripe';
 
 export interface OrderRecord {
   id: string;
