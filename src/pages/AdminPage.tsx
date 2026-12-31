@@ -20,6 +20,9 @@ import {
   Smartphone,
   Edit3,
   X,
+  Upload,
+  Image as ImageIcon,
+  Link2,
 } from 'lucide-react';
 import { auth, isFirebaseConfigured } from '../services/firebase';
 import {
@@ -98,6 +101,60 @@ export const AdminPage: React.FC = () => {
   // Dish Add/Edit Modal
   const [editingDish, setEditingDish] = useState<MenuItem | null>(null);
   const [isDishModalOpen, setIsDishModalOpen] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoSizeKB, setPhotoSizeKB] = useState<number | null>(null);
+
+  const compressDishImageToWebP = (file: File): Promise<{ dataUrl: string; kb: number }> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read file'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file'));
+        img.onload = () => {
+          const targetSize = 540;
+          const canvas = document.createElement('canvas');
+          canvas.width = targetSize;
+          canvas.height = targetSize;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return reject(new Error('Canvas unavailable'));
+
+          // Center square crop so every uploaded dish sits cleanly in circular plates
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+
+          let dataUrl = canvas.toDataURL('image/webp', 0.82);
+          if (!dataUrl.startsWith('data:image/webp')) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          }
+          const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
+          resolve({ dataUrl, kb });
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+
+  const handleDishPhotoFile = async (file?: File | null) => {
+    if (!file || !editingDish) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file (JPG, PNG, or WebP)');
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      const { dataUrl, kb } = await compressDishImageToWebP(file);
+      setEditingDish({ ...editingDish, image: dataUrl });
+      setPhotoSizeKB(kb);
+      showToast(`Photo uploaded & optimized (${kb} KB WebP)`);
+    } catch {
+      showToast('Could not process this image — please try another photo.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
 
   useEffect(() => {
     if (!auth) return;
@@ -168,6 +225,7 @@ export const AdminPage: React.FC = () => {
   }, [orders, reservations]);
 
   const openNewDishModal = () => {
+    setPhotoSizeKB(null);
     setEditingDish({
       id: `dish-${Date.now()}`,
       name: '',
@@ -180,6 +238,7 @@ export const AdminPage: React.FC = () => {
       accentColor: '#C8102E',
       image: IMAGE_PRESETS[0],
       spiceLevel: 1,
+      inHeroWheel: false,
       available: true,
       prepTime: '15 min',
     });
@@ -821,6 +880,7 @@ export const AdminPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
+                          setPhotoSizeKB(null);
                           setEditingDish(item);
                           setIsDishModalOpen(true);
                         }}
@@ -1073,25 +1133,129 @@ export const AdminPage: React.FC = () => {
                 onChange={(e) => setEditingDish({ ...editingDish, description: e.target.value })}
                 className="px-3.5 py-2.5 rounded-xl bg-white/8 border border-white/15 text-sm sm:col-span-2"
               />
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white/5 border border-white/10">
+                <span className="text-xs font-bold text-white/75">Spice Level</span>
+                <div className="flex items-center gap-1">
+                  {([0, 1, 2, 3] as const).map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => setEditingDish({ ...editingDish, spiceLevel: lvl })}
+                      className={`w-7 h-7 rounded-lg text-xs font-extrabold cursor-pointer ${
+                        editingDish.spiceLevel === lvl
+                          ? 'bg-[#C8102E] text-white'
+                          : 'bg-white/10 text-white/60 hover:text-white'
+                      }`}
+                    >
+                      {lvl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editingDish.inHeroWheel)}
+                  onChange={(e) =>
+                    setEditingDish({ ...editingDish, inHeroWheel: e.target.checked })
+                  }
+                  className="accent-[#C8102E] w-4 h-4"
+                />
+                <span className="text-xs font-bold text-white/85">Show in Hero Wheel</span>
+              </label>
             </div>
 
-            <div>
-              <span className="text-[11px] font-bold uppercase text-white/60 block mb-2">
-                Select Local Dish Photo
-              </span>
-              <div className="grid grid-cols-6 gap-2">
-                {IMAGE_PRESETS.map((img) => (
-                  <button
-                    key={img}
-                    type="button"
-                    onClick={() => setEditingDish({ ...editingDish, image: img })}
-                    className={`rounded-full p-0.5 border-2 cursor-pointer ${
-                      editingDish.image === img ? 'border-[#FACC15]' : 'border-transparent'
-                    }`}
-                  >
-                    <img src={img} alt="" className="w-10 h-10 rounded-full object-cover" />
-                  </button>
-                ))}
+            {/* DISH PHOTO UPLOAD + LIVE PREVIEW + URL + PRESETS */}
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3.5">
+              <div className="flex items-center gap-4">
+                <div className="relative w-20 h-20 rounded-full overflow-hidden border-2 border-[#FACC15] bg-black/40 shrink-0 shadow-lg">
+                  <img
+                    src={editingDish.image}
+                    alt="Dish preview"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#FACC15] flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5" /> Dish Photo
+                  </span>
+                  <p className="text-[11px] text-white/60 mt-0.5">
+                    Upload from PC/Phone (auto center-cropped &amp; compressed to fast WebP).
+                  </p>
+                  {photoSizeKB !== null && (
+                    <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                      Optimized · {photoSizeKB} KB WebP
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Drag & Drop / File Picker Upload Button */}
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleDishPhotoFile(e.dataTransfer.files?.[0]);
+                }}
+                className="flex flex-col items-center justify-center gap-1.5 py-4 px-4 rounded-xl border-2 border-dashed border-white/20 hover:border-[#FACC15] bg-black/25 hover:bg-black/40 transition-colors cursor-pointer text-center"
+              >
+                <Upload className="w-5 h-5 text-[#FACC15]" />
+                <span className="text-xs font-bold text-white">
+                  {uploadingPhoto
+                    ? 'Optimizing photo to WebP...'
+                    : 'Click to Upload Dish Photo or Drag & Drop'}
+                </span>
+                <span className="text-[10px] text-white/45">
+                  JPG, PNG, WebP · Auto-compressed for free Firebase Firestore
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    handleDishPhotoFile(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+
+              {/* Or Paste Direct Image URL */}
+              <div className="relative">
+                <Link2 className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Or paste image URL (https://...)"
+                  value={editingDish.image.startsWith('data:') ? '' : editingDish.image}
+                  onChange={(e) => {
+                    setPhotoSizeKB(null);
+                    setEditingDish({ ...editingDish, image: e.target.value });
+                  }}
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-black/35 border border-white/15 focus:border-[#FACC15] outline-none text-xs text-white placeholder:text-white/35"
+                />
+              </div>
+
+              {/* Quick Local Presets */}
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-white/50 block mb-2">
+                  Or Pick from Built-in Kitchen Photos
+                </span>
+                <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5">
+                  {IMAGE_PRESETS.map((img) => (
+                    <button
+                      key={img}
+                      type="button"
+                      onClick={() => {
+                        setPhotoSizeKB(null);
+                        setEditingDish({ ...editingDish, image: img });
+                      }}
+                      className={`rounded-full p-0.5 border-2 cursor-pointer transition-transform hover:scale-105 ${
+                        editingDish.image === img ? 'border-[#FACC15]' : 'border-transparent'
+                      }`}
+                    >
+                      <img src={img} alt="" className="w-9 h-9 rounded-full object-cover" />
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
