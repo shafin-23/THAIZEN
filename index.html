@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Instant 0ms inline THAIZEN favicon (prevents any browser cached icon flash on load) -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none'%3E%3Crect width='64' height='64' rx='16' fill='%23C8102E'/%3E%3Crect x='3' y='3' width='58' height='58' rx='13' stroke='%23FACC15' stroke-opacity='0.45' stroke-width='2'/%3E%3Cpath d='M14 40C14 48 22.5 53 32 53C41.5 53 50 48 50 40H14Z' fill='%23FFF'/%3E%3Cpath d='M48 38L56 33' stroke='%23FFF' stroke-width='3.8' stroke-linecap='round'/%3E%3Cpath d='M32 11C35.5 17.5 41.5 21 38.5 29.5C37.2 33 34.4 35 32 35C28.8 35 25.5 32.3 25.5 28C25.5 24.2 28.2 21 29.4 17.8C30.2 20 31.4 20.8 31.4 20.8C31.4 20.8 30.8 16 32 11Z' fill='%23FACC15'/%3E%3C/svg%3E"
+    />
+    <link rel="shortcut icon" href="/favicon.ico?v=thaizen2" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=thaizen2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>THAIZEN — Authentic Taste, Unforgettable Moments | Halal Chinese &amp; Thai Kitchen</title>
+    <meta
+      name="description"
+      content="Experience THAIZEN — Authentic Taste, Unforgettable Moments. 100% Halal Chinese & Thai Kitchen in Dhaka featuring Thai Thick Soup, Cashew Nut Salad, Fried Rice, Crispy Fried Chicken, 3D Menu Book & bKash checkout."
+    />
+    <meta
+      name="keywords"
+      content="THAIZEN, Chinese restaurant Dhaka, Thai restaurant Bangladesh, Thai Thick Soup, Thai Cashew Nut Salad, Chicken Fried Rice, Crispy Fried Chicken, bKash food order, table reservation Dhaka"
+    />
+    <meta name="theme-color" content="#C8102E" />
+    <meta name="robots" content="index, follow" />
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="THAIZEN — Authentic Taste, Unforgettable Moments" />
+    <meta
+      property="og:description"
+      content="100% Halal Chinese & Thai Kitchen in Dhaka. Spin our interactive Lazy Susan, build your own table, flip our 3D menu book, pay via bKash & book live."
+    />
+    <meta property="og:image" content="/images/feast-wok.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="THAIZEN — Authentic Taste, Unforgettable Moments" />
+    <meta name="twitter:description" content="100% Halal Chinese & Thai fine-dining experience. Spin the Lazy Susan, build your own table & book instantly." />
+    <meta name="twitter:image" content="/images/feast-wok.webp" />
+
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Performance: Preconnect Fonts & Preload First Hero Image -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="preload" as="image" href="/images/dish-tomyum.webp" />
+
+    <!-- Structured Data (JSON-LD) for Restaurant SEO -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Restaurant",
+        "name": "THAIZEN — Halal Chinese & Thai Kitchen",
+        "description": "Authentic Taste, Unforgettable Moments. 100% Halal Chinese & Thai restaurant in Dhaka serving Thai Thick Soup, Thai Cashew Nut Salad, Chicken & Prawn Fried Rice, Crispy Chinese Fried Chicken, Sizzling Beef, Momos, Barista Coffee & mocktails.",
+        "servesCuisine": ["Chinese", "Thai", "Asian Fusion"],
+        "priceRange": "$$",
+        "telephone": "+880-1609-584343",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "House 42, Road 11, Banani",
+          "addressLocality": "Dhaka",
+          "postalCode": "1213",
+          "addressCountry": "BD"
+        },
+        "openingHoursSpecification": [
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+            "opens": "12:00",
+            "closes": "23:30"
+          }
+        ],
+        "acceptsReservations": "True"
+      }
+    </script>
+  </head>
+  <body class="bg-[#0D0A0B] text-white antialiased selection:bg-[#C8102E] selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
