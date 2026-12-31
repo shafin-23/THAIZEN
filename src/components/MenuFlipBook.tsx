@@ -58,7 +58,7 @@ const SPREADS: BookSpread[] = [
 ];
 
 export const MenuFlipBook: React.FC = () => {
-  const { menuItems, formatPrice, addToCart } = useApp();
+  const { menuItems, formatPrice, addToCart, settings } = useApp();
   const [spreadIdx, setSpreadIdx] = useState(0);
   const [direction, setDirection] = useState(1);
 
@@ -266,7 +266,7 @@ export const MenuFlipBook: React.FC = () => {
                   </div>
 
                   <div className="mt-6 pt-3 flex items-center justify-between text-[11px] text-neutral-400 font-semibold">
-                    <span>All prices exclude {5}% VAT</span>
+                    <span>All prices exclude {settings.vatPercent}% VAT</span>
                     <span>
                       Page {spreadIdx} of {SPREADS.length - 1}
                     </span>

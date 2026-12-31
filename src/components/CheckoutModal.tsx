@@ -88,11 +88,12 @@ export const CheckoutModal: React.FC = () => {
     e.preventDefault();
     if (cart.length === 0) return;
 
-    const cleanSender = bkashSenderNumber.replace(/\s+/g, '');
-    if (cleanSender.length < 11) {
+    const cleanDigits = bkashSenderNumber.replace(/[^\d]/g, '');
+    if (cleanDigits.length < 11) {
       showToast('Please enter a valid 11-digit sender bKash number');
       return;
     }
+    const cleanSender = cleanDigits;
     if (bkashTrxId.trim().length < 6) {
       showToast('Please enter your valid bKash Transaction ID (TrxID)');
       return;

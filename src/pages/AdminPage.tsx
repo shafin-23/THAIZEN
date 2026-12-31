@@ -23,6 +23,8 @@ import {
   Upload,
   Image as ImageIcon,
   Link2,
+  Search,
+  Clock,
 } from 'lucide-react';
 import { auth, isFirebaseConfigured } from '../services/firebase';
 import {
@@ -97,6 +99,98 @@ export const AdminPage: React.FC = () => {
   // Admin Manual Slot Block / Table Full Control
   const [blockDate, setBlockDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [blockSlot, setBlockSlot] = useState('07:30 PM');
+
+  // History Search & Filter Controls
+  const [orderSearch, setOrderSearch] = useState('');
+  const [orderFilter, setOrderFilter] = useState<
+    'all' | 'pending' | 'active' | 'previous' | 'cancelled'
+  >('all');
+  const [resSearch, setResSearch] = useState('');
+  const [resFilter, setResFilter] = useState<'all' | 'upcoming' | 'previous' | 'cancelled'>('all');
+
+  const formatDateTime = (iso: string) => {
+    try {
+      return new Date(iso).toLocaleString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return iso;
+    }
+  };
+
+  const todayISO = new Date().toISOString().split('T')[0];
+
+  const orderCounts = useMemo(
+    () => ({
+      all: orders.length,
+      pending: orders.filter((o) => !o.paymentVerified && o.status !== 'Cancelled').length,
+      active: orders.filter((o) =>
+        ['Confirmed', 'Preparing', 'Out for Delivery'].includes(o.status)
+      ).length,
+      previous: orders.filter((o) => o.status === 'Completed').length,
+      cancelled: orders.filter((o) => o.status === 'Cancelled').length,
+    }),
+    [orders]
+  );
+
+  const filteredOrders = useMemo(() => {
+    const q = orderSearch.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (orderFilter === 'pending' && (o.paymentVerified || o.status === 'Cancelled')) return false;
+      if (
+        orderFilter === 'active' &&
+        !['Confirmed', 'Preparing', 'Out for Delivery'].includes(o.status)
+      )
+        return false;
+      if (orderFilter === 'previous' && o.status !== 'Completed') return false;
+      if (orderFilter === 'cancelled' && o.status !== 'Cancelled') return false;
+      if (!q) return true;
+      return (
+        o.orderNumber.toLowerCase().includes(q) ||
+        o.customerName.toLowerCase().includes(q) ||
+        o.customerPhone.toLowerCase().includes(q) ||
+        o.bkashTrxId.toLowerCase().includes(q) ||
+        o.bkashSenderNumber.toLowerCase().includes(q)
+      );
+    });
+  }, [orders, orderFilter, orderSearch]);
+
+  const resCounts = useMemo(
+    () => ({
+      all: reservations.length,
+      upcoming: reservations.filter((r) => r.status !== 'Cancelled' && r.date >= todayISO).length,
+      previous: reservations.filter(
+        (r) => r.status !== 'Cancelled' && (r.date < todayISO || r.status === 'Seated')
+      ).length,
+      cancelled: reservations.filter((r) => r.status === 'Cancelled').length,
+    }),
+    [reservations, todayISO]
+  );
+
+  const filteredReservations = useMemo(() => {
+    const q = resSearch.trim().toLowerCase();
+    return reservations.filter((r) => {
+      if (resFilter === 'upcoming' && (r.status === 'Cancelled' || r.date < todayISO)) return false;
+      if (
+        resFilter === 'previous' &&
+        (r.status === 'Cancelled' || (r.date >= todayISO && r.status !== 'Seated'))
+      )
+        return false;
+      if (resFilter === 'cancelled' && r.status !== 'Cancelled') return false;
+      if (!q) return true;
+      return (
+        r.bookingCode.toLowerCase().includes(q) ||
+        r.guestName.toLowerCase().includes(q) ||
+        r.guestPhone.toLowerCase().includes(q) ||
+        r.seatingZone.toLowerCase().includes(q) ||
+        r.date.includes(q)
+      );
+    });
+  }, [reservations, resFilter, resSearch, todayISO]);
 
   // Dish Add/Edit Modal
   const [editingDish, setEditingDish] = useState<MenuItem | null>(null);
@@ -252,10 +346,14 @@ export const AdminPage: React.FC = () => {
       ...editingDish,
       shortName: editingDish.shortName.trim() || editingDish.name.split(' ').slice(0, 2).join(' '),
     };
-    await saveMenuItem(clean);
-    setIsDishModalOpen(false);
-    setEditingDish(null);
-    showToast(`Saved "${clean.name}" to menu`);
+    try {
+      await saveMenuItem(clean);
+      setIsDishModalOpen(false);
+      setEditingDish(null);
+      showToast(`Saved "${clean.name}" to menu`);
+    } catch {
+      showToast('Could not save dish — check Firebase Admin authentication.');
+    }
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
@@ -264,6 +362,8 @@ export const AdminPage: React.FC = () => {
     try {
       await saveSettings(settingsForm);
       showToast('Restaurant, bKash & notification settings updated!');
+    } catch {
+      showToast('Could not save settings — check Firebase Admin authentication.');
     } finally {
       setSavingSettings(false);
     }
@@ -475,15 +575,55 @@ export const AdminPage: React.FC = () => {
           })}
         </div>
 
-        {/* TAB 1: ORDERS & bKash VERIFICATION */}
+        {/* TAB 1: ORDERS & bKash VERIFICATION (CURRENT + PREVIOUS HISTORY) */}
         {tab === 'orders' && (
           <div className="space-y-4">
-            {orders.length === 0 ? (
-              <div className="rounded-2xl bg-[#181012] border border-white/10 p-10 text-center text-white/50">
-                No orders yet. Place a test order on the storefront to watch it appear here live!
+            {/* Search & History Filter Bar */}
+            <div className="rounded-2xl bg-[#181012] border border-white/10 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: `All (${orderCounts.all})` },
+                    { id: 'pending', label: `Pending bKash (${orderCounts.pending})` },
+                    { id: 'active', label: `Active (${orderCounts.active})` },
+                    { id: 'previous', label: `Previous / Completed (${orderCounts.previous})` },
+                    { id: 'cancelled', label: `Cancelled (${orderCounts.cancelled})` },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setOrderFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                      orderFilter === f.id
+                        ? 'bg-[#C8102E] text-white'
+                        : 'bg-white/8 text-white/70 hover:text-white'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <div className="relative w-full lg:w-72">
+                <Search className="w-3.5 h-3.5 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                  placeholder="Search Order ID, Phone, TrxID..."
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-black/35 border border-white/15 focus:border-[#FACC15] outline-none text-xs text-white placeholder:text-white/40"
+                />
+              </div>
+            </div>
+
+            {filteredOrders.length === 0 ? (
+              <div className="rounded-2xl bg-[#181012] border border-white/10 p-10 text-center text-white/50 text-sm">
+                {orders.length === 0
+                  ? 'No orders yet. Place a test order on the storefront to watch it appear here live!'
+                  : 'No orders match this filter or search query.'}
               </div>
             ) : (
-              orders.map((ord) => (
+              filteredOrders.map((ord) => (
                 <div
                   key={ord.id}
                   className="rounded-2xl bg-[#181012] border border-white/10 p-5 grid grid-cols-1 lg:grid-cols-12 gap-5"
@@ -504,6 +644,11 @@ export const AdminPage: React.FC = () => {
                         {ord.orderType}
                       </span>
                     </div>
+
+                    <p className="text-[11px] text-white/45 inline-flex items-center gap-1.5">
+                      <Clock className="w-3 h-3 text-[#FACC15]" />
+                      {formatDateTime(ord.createdAt)}
+                    </p>
 
                     <p className="text-sm font-bold text-white">
                       {ord.customerName} · <span className="text-[#FACC15]">{ord.customerPhone}</span>
@@ -554,10 +699,14 @@ export const AdminPage: React.FC = () => {
                       </label>
                       <select
                         value={ord.status}
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const next = e.target.value as OrderStatus;
-                          updateOrderStatus(ord.id, next);
-                          showToast(`Order ${ord.orderNumber} -> ${next}`);
+                          try {
+                            await updateOrderStatus(ord.id, next);
+                            showToast(`Order ${ord.orderNumber} -> ${next}`);
+                          } catch {
+                            showToast('Permission error updating order. Sign in as Admin.');
+                          }
                         }}
                         className="w-full px-3 py-2 rounded-xl bg-[#25181B] border border-white/15 text-xs font-bold text-white outline-none"
                       >
@@ -580,9 +729,13 @@ export const AdminPage: React.FC = () => {
                       {!ord.paymentVerified && (
                         <button
                           type="button"
-                          onClick={() => {
-                            updateOrderStatus(ord.id, 'Confirmed', true);
-                            showToast(`Verified bKash TrxID ${ord.bkashTrxId}`);
+                          onClick={async () => {
+                            try {
+                              await updateOrderStatus(ord.id, 'Confirmed', true);
+                              showToast(`Verified bKash TrxID ${ord.bkashTrxId}`);
+                            } catch {
+                              showToast('Permission error verifying order. Sign in as Admin.');
+                            }
                           }}
                           className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#071A0E] text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
                         >
@@ -735,20 +888,66 @@ export const AdminPage: React.FC = () => {
               </div>
             </div>
 
-            {reservations.length === 0 ? (
+            {/* Reservations Search & History Filter Bar */}
+            <div className="rounded-2xl bg-[#181012] border border-white/10 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: `All Bookings (${resCounts.all})` },
+                    { id: 'upcoming', label: `Upcoming (${resCounts.upcoming})` },
+                    { id: 'previous', label: `Previous / Past (${resCounts.previous})` },
+                    { id: 'cancelled', label: `Cancelled (${resCounts.cancelled})` },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setResFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                      resFilter === f.id
+                        ? 'bg-[#C8102E] text-white'
+                        : 'bg-white/8 text-white/70 hover:text-white'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <div className="relative w-full lg:w-72">
+                <Search className="w-3.5 h-3.5 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={resSearch}
+                  onChange={(e) => setResSearch(e.target.value)}
+                  placeholder="Search Booking Code, Guest, Phone..."
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-black/35 border border-white/15 focus:border-[#FACC15] outline-none text-xs text-white placeholder:text-white/40"
+                />
+              </div>
+            </div>
+
+            {filteredReservations.length === 0 ? (
               <div className="rounded-2xl bg-[#181012] border border-white/10 p-10 text-center text-sm text-white/55">
-                No table reservations yet. Every zone above is currently 100% free — book a table on the storefront to watch seats update live!
+                {reservations.length === 0
+                  ? 'No table reservations yet. Every zone above is currently 100% free — book a table on the storefront to watch seats update live!'
+                  : 'No bookings match this filter or search query.'}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {reservations.map((res) => (
+            {filteredReservations.map((res) => (
               <div
                 key={res.id}
                 className="rounded-2xl bg-[#181012] border border-white/10 p-5 flex flex-col justify-between gap-4"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="font-display text-2xl text-[#FACC15]">{res.bookingCode}</span>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-display text-2xl text-[#FACC15]">{res.bookingCode}</span>
+                      {res.date < todayISO && (
+                        <span className="px-2 py-0.5 rounded-full bg-white/10 text-white/60 text-[9px] font-bold uppercase">
+                          Past Date
+                        </span>
+                      )}
+                    </div>
                     <span
                       className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase ${
                         res.status === 'Confirmed'
@@ -761,6 +960,10 @@ export const AdminPage: React.FC = () => {
                       {res.status}
                     </span>
                   </div>
+                  <p className="text-[11px] text-white/45 inline-flex items-center gap-1.5 mb-1.5">
+                    <Clock className="w-3 h-3 text-[#FACC15]" />
+                    Booked: {formatDateTime(res.createdAt)}
+                  </p>
                   <p className="text-base font-bold text-white">{res.guestName}</p>
                   <p className="text-xs text-white/65">
                     {res.guestPhone} · {res.guestEmail}
