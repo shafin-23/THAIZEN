@@ -5,7 +5,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   tagline: 'Authentic Taste, Unforgettable Moments',
   bkashNumber: import.meta.env.VITE_BKASH_NUMBER || '01609584343',
   bkashAccountType: 'Personal (Send Money)',
-  whatsappNumber: import.meta.env.VITE_WHATSAPP_NUMBER || '8801609584343',
+  whatsappNumber: import.meta.env.VITE_WHATSAPP_NUMBER || '8801783213536',
   restaurantEmail: import.meta.env.VITE_RESTAURANT_EMAIL || 'reservations@thaizenkitchen.com',
   web3FormsKey: import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || '',
   address: 'House 42, Road 11, Banani, Dhaka 1213',

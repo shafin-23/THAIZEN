@@ -72,7 +72,13 @@ export const Footer: React.FC = () => {
           </p>
           <p className="flex items-center gap-2.5">
             <Phone className="w-4 h-4 text-[#C8102E] shrink-0" />
-            <span>bKash &amp; Hotline: {settings.bkashNumber}</span>
+            <span>bKash Send Money: {settings.bkashNumber}</span>
+          </p>
+          <p className="flex items-center gap-2.5">
+            <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
+            <a href={waHref} target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">
+              WhatsApp: +{settings.whatsappNumber.replace(/[^\d]/g, '')}
+            </a>
           </p>
           <p className="flex items-center gap-2.5">
             <Mail className="w-4 h-4 text-[#C8102E] shrink-0" />

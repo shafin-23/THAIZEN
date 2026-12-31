@@ -32,7 +32,7 @@ const LS_KEYS = {
   MENU: 'thewok_menu_v3',
   ORDERS: 'thewok_orders_v3',
   RESERVATIONS: 'thewok_reservations_v4',
-  SETTINGS: 'thaizen_settings_v1',
+  SETTINGS: 'thaizen_settings_v2',
 };
 
 // Start clean with zero fake orders/bookings so every count & seat availability is 100% real!
