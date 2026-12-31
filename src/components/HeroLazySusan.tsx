@@ -25,7 +25,8 @@ export const HeroLazySusan: React.FC = () => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [cumulativeRotation, setCumulativeRotation] = useState(0);
   const [autoSpin, setAutoSpin] = useState(true);
-  const [isHoveringWheel, setIsHoveringWheel] = useState(false);
+  const [holdUntil, setHoldUntil] = useState<number>(0);
+  const [isHoveringHero, setIsHoveringHero] = useState(false);
   const [dragOffsetDeg, setDragOffsetDeg] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -35,12 +36,18 @@ export const HeroLazySusan: React.FC = () => {
     active: false,
   });
 
+  // Pause auto-spin for 12 seconds after user clicks/interacts, then gracefully resume!
+  const holdAfterInteraction = useCallback((ms = 12000) => {
+    setHoldUntil(Date.now() + ms);
+  }, []);
+
   const count = wheelDishes.length || 1;
   const stepAngle = 360 / count;
   const activeDish = wheelDishes[activeIndex] || wheelDishes[0];
 
   const selectDish = useCallback(
-    (targetIdx: number) => {
+    (targetIdx: number, fromUser = false) => {
+      if (fromUser) holdAfterInteraction(12000);
       const normalized = ((targetIdx % count) + count) % count;
       setActiveIndex((prevIdx) => {
         const diff = (normalized - prevIdx + count) % count;
@@ -49,33 +56,44 @@ export const HeroLazySusan: React.FC = () => {
         return normalized;
       });
     },
-    [count, stepAngle]
+    [count, stepAngle, holdAfterInteraction]
   );
 
-  const handleNext = useCallback(() => {
-    setActiveIndex((prevIdx) => {
-      const next = (prevIdx + 1) % count;
-      setCumulativeRotation((prevRot) => prevRot - stepAngle);
-      return next;
-    });
-  }, [count, stepAngle]);
+  const handleNext = useCallback(
+    (fromUser = false) => {
+      if (fromUser) holdAfterInteraction(12000);
+      setActiveIndex((prevIdx) => {
+        const next = (prevIdx + 1) % count;
+        setCumulativeRotation((prevRot) => prevRot - stepAngle);
+        return next;
+      });
+    },
+    [count, stepAngle, holdAfterInteraction]
+  );
 
-  const handlePrev = useCallback(() => {
-    setActiveIndex((prevIdx) => {
-      const prev = (prevIdx - 1 + count) % count;
-      setCumulativeRotation((prevRot) => prevRot + stepAngle);
-      return prev;
-    });
-  }, [count, stepAngle]);
+  const handlePrev = useCallback(
+    (fromUser = false) => {
+      if (fromUser) holdAfterInteraction(12000);
+      setActiveIndex((prevIdx) => {
+        const prev = (prevIdx - 1 + count) % count;
+        setCumulativeRotation((prevRot) => prevRot + stepAngle);
+        return prev;
+      });
+    },
+    [count, stepAngle, holdAfterInteraction]
+  );
 
-  // Smooth auto-orbit showcase (pauses on hover/drag so user has full control)
+  // Unhurried auto-orbit (7.5s per dish; holds for 12s after any click/tap, then smoothly resumes!)
   useEffect(() => {
-    if (!autoSpin || isHoveringWheel || isDragging) return;
-    const timer = setInterval(() => {
-      handleNext();
-    }, 4800);
-    return () => clearInterval(timer);
-  }, [autoSpin, isHoveringWheel, isDragging, handleNext]);
+    if (!autoSpin || isHoveringHero || isDragging) return;
+    const now = Date.now();
+    const waitMs = holdUntil > now ? holdUntil - now : 7500;
+    const timer = setTimeout(() => {
+      setHoldUntil(0);
+      handleNext(false);
+    }, waitMs);
+    return () => clearTimeout(timer);
+  }, [autoSpin, isHoveringHero, isDragging, holdUntil, activeIndex, handleNext]);
 
   // Keyboard ArrowLeft / ArrowRight support
   useEffect(() => {
@@ -87,11 +105,9 @@ export const HeroLazySusan: React.FC = () => {
         return;
       }
       if (e.key === 'ArrowRight') {
-        setAutoSpin(false);
-        handleNext();
+        handleNext(true);
       } else if (e.key === 'ArrowLeft') {
-        setAutoSpin(false);
-        handlePrev();
+        handlePrev(true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -118,11 +134,9 @@ export const HeroLazySusan: React.FC = () => {
     dragStartRef.current.active = false;
     setIsDragging(false);
     if (dragOffsetDeg < -7) {
-      setAutoSpin(false);
-      handleNext();
+      handleNext(true);
     } else if (dragOffsetDeg > 7) {
-      setAutoSpin(false);
-      handlePrev();
+      handlePrev(true);
     }
     setDragOffsetDeg(0);
   };
@@ -152,7 +166,11 @@ export const HeroLazySusan: React.FC = () => {
       {/* Main Split Stage */}
       <div className="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 flex-1 grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-4 py-4 lg:py-6">
         {/* LEFT COLUMN — Editorial Dish Spotlight */}
-        <div className="lg:col-span-5 flex flex-col items-start text-left order-2 lg:order-1 z-20">
+        <div
+          onMouseEnter={() => setIsHoveringHero(true)}
+          onMouseLeave={() => setIsHoveringHero(false)}
+          className="lg:col-span-5 flex flex-col items-start text-left order-2 lg:order-1 z-20"
+        >
           {/* Eyebrow */}
           <div className="flex flex-wrap items-center gap-2.5 mb-2">
             <span className="text-[11px] font-bold uppercase tracking-[0.26em] text-white/85">
@@ -278,10 +296,7 @@ export const HeroLazySusan: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => {
-                  setAutoSpin(false);
-                  handlePrev();
-                }}
+                onClick={() => handlePrev(true)}
                 aria-label="Previous dish"
                 className="w-10 h-10 rounded-full bg-black/25 hover:bg-white hover:text-[#C8102E] border border-white/25 flex items-center justify-center text-white transition-colors cursor-pointer"
               >
@@ -289,10 +304,7 @@ export const HeroLazySusan: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setAutoSpin(false);
-                  handleNext();
-                }}
+                onClick={() => handleNext(true)}
                 aria-label="Next dish"
                 className="w-10 h-10 rounded-full bg-black/25 hover:bg-white hover:text-[#C8102E] border border-white/25 flex items-center justify-center text-white transition-colors cursor-pointer"
               >
@@ -304,9 +316,9 @@ export const HeroLazySusan: React.FC = () => {
 
         {/* RIGHT COLUMN — Oversized Cinematic White Porcelain Lazy Susan Platter */}
         <div
-          onMouseEnter={() => setIsHoveringWheel(true)}
+          onMouseEnter={() => setIsHoveringHero(true)}
           onMouseLeave={() => {
-            setIsHoveringWheel(false);
+            setIsHoveringHero(false);
             handlePointerEnd();
           }}
           onPointerDown={handlePointerDown}
@@ -341,7 +353,7 @@ export const HeroLazySusan: React.FC = () => {
               transition={
                 isDragging
                   ? { type: 'tween', duration: 0.04 }
-                  : { type: 'spring', stiffness: 52, damping: 14, mass: 1.15 }
+                  : { type: 'spring', stiffness: 36, damping: 16, mass: 1.35 }
               }
               className="relative w-full h-full rounded-full bg-gradient-to-br from-[#FFFFFF] via-[#FAF7F2] to-[#E6DFD6] shadow-[inset_0_4px_26px_rgba(255,255,255,0.95),inset_0_-10px_30px_rgba(140,120,105,0.16),0_30px_80px_rgba(0,0,0,0.48)] border-[9px] sm:border-[14px] border-white/95"
             >
@@ -387,7 +399,7 @@ export const HeroLazySusan: React.FC = () => {
                 transition={
                   isDragging
                     ? { type: 'tween', duration: 0.04 }
-                    : { type: 'spring', stiffness: 52, damping: 14, mass: 1.15 }
+                    : { type: 'spring', stiffness: 36, damping: 16, mass: 1.35 }
                 }
                 className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 sm:w-28 sm:h-28 lg:w-32 lg:h-32 rounded-full bg-gradient-to-br from-[#FFFDF9] to-[#F2EAE0] border border-[#C8102E]/20 shadow-[inset_0_2px_10px_rgba(255,255,255,0.9),0_8px_24px_rgba(0,0,0,0.08)] flex flex-col items-center justify-center text-center pointer-events-none"
               >
@@ -416,8 +428,7 @@ export const HeroLazySusan: React.FC = () => {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setAutoSpin(false);
-                      selectDish(idx);
+                      selectDish(idx, true);
                     }}
                     style={{
                       left: `${leftPct}%`,
@@ -512,10 +523,7 @@ export const HeroLazySusan: React.FC = () => {
           <button
             key={dish.id}
             type="button"
-            onClick={() => {
-              setAutoSpin(false);
-              selectDish(idx);
-            }}
+            onClick={() => selectDish(idx, true)}
             className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
               idx === activeIndex
                 ? 'bg-white text-[#C8102E] shadow-md scale-105'
